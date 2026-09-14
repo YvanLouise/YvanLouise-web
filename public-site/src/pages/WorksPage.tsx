@@ -6,6 +6,7 @@ import { useSiteSettings } from "@shared/context/SiteSettingsContext";
 import { getWorks } from "@shared/lib/api";
 import { readCachedWorks } from "@shared/lib/siteCache";
 import { hasText, resolveWorkCoverUrl } from "@shared/lib/workMedia";
+import { safeWorkLink } from "@shared/lib/workDetail";
 import { getWorkTypeLabel } from "@shared/lib/workLabels";
 import { Work, WorkType } from "@shared/types";
 
@@ -65,6 +66,7 @@ export function WorksPage(): JSX.Element {
   const matchingWorks = useMemo(() => filterWorks(works, filter, query, sort), [works, filter, query, sort]);
   const groups = useMemo(() => Object.fromEntries(workTypes.map((type) => [type, matchingWorks.filter((work) => work.type === type)])) as Record<WorkType, Work[]>, [matchingWorks]);
   const hasVisibleWorks = matchingWorks.length > 0;
+  const returnTo = `/works${searchParams.size ? `?${searchParams}` : ""}`;
 
   return (
     <>
@@ -135,9 +137,13 @@ export function WorksPage(): JSX.Element {
               </header>
 
               <div className="category-list">
-                {groupWorks.map((work) => (
-                  <article className="work-list-item panel" key={work.id}>
-                    <img className="work-list-cover" src={resolveWorkCoverUrl(work.coverUrl)} alt={`${work.title} 封面图`} loading="lazy" decoding="async" />
+                {groupWorks.map((work) => {
+                  const demoUrl = safeWorkLink(work.demoUrl);
+                  const detailTo = `/works/${encodeURIComponent(work.id)}`;
+                  return <article className="work-list-item panel" key={work.id}>
+                    <Link className="work-list-media" to={detailTo} state={{ returnTo }} aria-label={`查看《${work.title}》详情`}>
+                      <img className="work-list-cover" src={resolveWorkCoverUrl(work.coverUrl)} alt={`${work.title} 封面图`} loading="lazy" decoding="async" />
+                    </Link>
 
                     <div className="work-list-content">
                       <div className="work-list-head">
@@ -158,18 +164,18 @@ export function WorksPage(): JSX.Element {
                       </div>
 
                       <div className="work-list-actions">
-                        <Link className="btn btn-primary" to={`/works/${encodeURIComponent(work.id)}`} state={{ returnTo: `/works${searchParams.size ? `?${searchParams}` : ""}` }}>
+                        <Link className="btn btn-primary" to={detailTo} state={{ returnTo }}>
                           {copy.detailButtonLabel}
                         </Link>
-                        {work.demoUrl ? (
-                          <a className="btn btn-secondary" href={work.demoUrl} target="_blank" rel="noreferrer">
+                        {demoUrl ? (
+                          <a className="btn btn-secondary" href={demoUrl} target="_blank" rel="noopener noreferrer">
                             {work.type === "music" ? "观看歌曲视频 ↗" : work.type === "animation" ? "观看正片 ↗" : copy.demoButtonLabel}
                           </a>
                         ) : null}
                       </div>
                     </div>
-                  </article>
-                ))}
+                  </article>;
+                })}
               </div>
             </section>
           );
