@@ -9,6 +9,7 @@ import { hasText, resolveWorkCoverUrl } from "@shared/lib/workMedia";
 import { safeWorkLink } from "@shared/lib/workDetail";
 import { getWorkTypeLabel } from "@shared/lib/workLabels";
 import { Work, WorkType } from "@shared/types";
+import { InterfaceIcon } from "@shared/components/shared/InterfaceIcon";
 
 export function WorksPage(): JSX.Element {
   const settings = useSiteSettings();
@@ -69,10 +70,10 @@ export function WorksPage(): JSX.Element {
   const returnTo = `/works${searchParams.size ? `?${searchParams}` : ""}`;
 
   return (
-    <>
+    <div className="works-page">
       <section className="hero">
         <span className="badge">{settings.uiText.pageBadges.works}</span>
-        <h1>{copy.heroTitle}</h1>
+        <h1>{copy.heroTitle.split("、").map((part, index, parts) => <span className="works-title-part" key={index}>{part}{index < parts.length - 1 ? "、" : ""}</span>)}</h1>
         <p>{copy.heroDescription}</p>
       </section>
 
@@ -86,7 +87,10 @@ export function WorksPage(): JSX.Element {
         </div>
         <div className="works-tools">
           <label className="stack" htmlFor="work-search">搜索作品
-            <input id="work-search" type="search" placeholder="标题、关键词、平台…" value={query} maxLength={200} onChange={(event) => updateSearch("q", event.target.value, true)} />
+            <span className="work-search-field">
+              <InterfaceIcon name="search" />
+              <input id="work-search" type="search" placeholder="标题、关键词、平台…" value={query} maxLength={200} onChange={(event) => updateSearch("q", event.target.value, true)} />
+            </span>
           </label>
           <label className="stack" htmlFor="work-sort">排序
             <select id="work-sort" value={sort} onChange={(event) => updateSearch("sort", event.target.value)}>
@@ -95,10 +99,10 @@ export function WorksPage(): JSX.Element {
           </label>
           {query || filter !== "all" ? <button type="button" className="btn btn-secondary" onClick={() => setSearchParams({})}>重置筛选</button> : null}
         </div>
-        <p className="meta" role="status">{hasResolvedWorks ? `找到 ${matchingWorks.length} 个作品` : "正在加载作品…"}</p>
-        <p className="meta" style={{ margin: 0 }}>
-          {filters.find((item) => item.id === filter)?.summary}
-        </p>
+        <div className="works-summary-status">
+          <p className="meta" role="status">{hasResolvedWorks ? `找到 ${matchingWorks.length} 个作品` : "正在加载作品…"}</p>
+          <p className="meta">{filters.find((item) => item.id === filter)?.summary}</p>
+        </div>
       </section>
 
       <section className="section works-board">
@@ -149,11 +153,10 @@ export function WorksPage(): JSX.Element {
                       <div className="work-list-head">
                         <div>
                           <h3 style={{ margin: 0 }}>{work.title}</h3>
-                          <p className="meta" style={{ margin: 0 }}>
+                          <p className="meta work-list-date">
                             {getWorkTypeLabel(work.type, settings.uiText)} · 发布于 {work.publishedAt}
                           </p>
                         </div>
-                        <span className="badge">{copy.listBadge}</span>
                       </div>
 
                       {hasText(work.summary) ? <p className="work-list-summary">{work.summary}</p> : null}
@@ -169,7 +172,8 @@ export function WorksPage(): JSX.Element {
                         </Link>
                         {demoUrl ? (
                           <a className="btn btn-secondary" href={demoUrl} target="_blank" rel="noopener noreferrer">
-                            {work.type === "music" ? "观看歌曲视频 ↗" : work.type === "animation" ? "观看正片 ↗" : copy.demoButtonLabel}
+                            {work.type === "music" ? "观看歌曲视频" : work.type === "animation" ? "观看正片" : copy.demoButtonLabel}
+                            <InterfaceIcon name="arrow-up-right" />
                           </a>
                         ) : null}
                       </div>
@@ -181,6 +185,6 @@ export function WorksPage(): JSX.Element {
           );
         })}
       </section>
-    </>
+    </div>
   );
 }

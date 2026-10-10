@@ -1,6 +1,6 @@
 ﻿import { useEffect, useMemo, useState } from "react";
-import { motion } from "framer-motion";
 import { Link } from "react-router-dom";
+import { InterfaceIcon } from "@shared/components/shared/InterfaceIcon";
 import { WorkCard } from "@shared/components/shared/WorkCard";
 import { useSiteSettings } from "@shared/context/SiteSettingsContext";
 import { getSamplePage } from "@shared/data/sampleData";
@@ -36,39 +36,20 @@ export function HomePage(): JSX.Element {
   const avatarImageUrl = resolveMediaUrl(settings.avatarImageUrl);
   const showBannerImage = Boolean(bannerImageUrl) && !bannerFailed;
   const showAvatarImage = Boolean(avatarImageUrl) && !avatarFailed;
+  const titleLines = homeContent.title === "从零开始的独立创作之旅"
+    ? ["从零开始的", "独立创作之旅"]
+    : [homeContent.title];
 
   return (
-    <>
-      <section className="hero-banner panel">
-        {showBannerImage ? (
-          <img className="hero-banner-media" src={bannerImageUrl} alt="首页横幅图" decoding="async" onError={() => setBannerFailed(true)} />
-        ) : (
-          <div className="hero-banner-media hero-banner-placeholder" aria-hidden="true" />
-        )}
-        <div className="hero-banner-overlay" aria-hidden="true" />
-
-        <div className="stack hero-banner-copy">
-          <span className="badge">{settings.bannerBadge}</span>
-          <strong className="hero-banner-title">{settings.bannerHeadline}</strong>
-          <p className="meta hero-banner-description">{settings.bannerDescription}</p>
-        </div>
-
-        <div className="cta-row hero-banner-actions">
-          <Link to="/support" className="btn btn-primary">{uiText.bannerPrimaryLabel}</Link>
-          <Link to="/works" className="btn btn-secondary">{uiText.bannerSecondaryLabel}</Link>
-        </div>
-      </section>
-
-      <section className="hero hero-split compact-mobile-hero">
+    <div className="home-page">
+      <section className="hero hero-split home-hero">
         <div className="stack hero-main">
-          <motion.span className="badge" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.28 }}>
-            {settings.tagline}
-          </motion.span>
-          <h1>{homeContent.title}</h1>
-          <p>{homeContent.hero}</p>
+          <span className="home-tagline">{settings.tagline}</span>
+          <h1>{titleLines.map((line) => <span className="home-title-line" key={line}>{line}</span>)}</h1>
+          <p>{homeContent.hero.split("，").map((part, index, parts) => <span className="home-intro-part" key={index}>{part}{index < parts.length - 1 ? "，" : ""}</span>)}</p>
 
           <div className="cta-row">
-            <Link to={settings.primaryCtaHref} className="btn btn-primary">{settings.primaryCtaLabel}</Link>
+            <Link to={settings.primaryCtaHref} className="btn btn-primary">{settings.primaryCtaLabel}<InterfaceIcon name="arrow-right" /></Link>
             <Link to={settings.secondaryCtaHref} className="btn btn-secondary">{settings.secondaryCtaLabel}</Link>
           </div>
         </div>
@@ -76,7 +57,7 @@ export function HomePage(): JSX.Element {
         <aside className="profile-card panel compact-profile-card">
           <div className="profile-banner-surface">
             {showBannerImage ? (
-              <img className="profile-banner-image" src={bannerImageUrl} alt="个人名片横幅图" loading="lazy" decoding="async" onError={() => setBannerFailed(true)} />
+              <img className="profile-banner-image" src={bannerImageUrl} alt="个人名片横幅图" decoding="async" onError={() => setBannerFailed(true)} />
             ) : (
               <div className="editable-image-placeholder" aria-hidden="true" />
             )}
@@ -102,26 +83,38 @@ export function HomePage(): JSX.Element {
         </aside>
       </section>
 
-      <section className="section">
-        <div className="row section-header-row" style={{ justifyContent: "space-between", alignItems: "center" }}>
+      <section className="home-announcement panel" aria-label={settings.bannerBadge}>
+        <div className="stack">
+          <span className="home-tagline">{settings.bannerBadge}</span>
+          <strong>{settings.bannerHeadline}</strong>
+          <p className="meta">{settings.bannerDescription}</p>
+        </div>
+        <div className="cta-row">
+          <Link to="/support" className="btn btn-primary">{uiText.bannerPrimaryLabel}</Link>
+          <Link to="/works" className="btn btn-secondary">{uiText.bannerSecondaryLabel}</Link>
+        </div>
+      </section>
+
+      <section className="section home-featured">
+        <div className="section-heading">
           <div className="stack compact-stack-gap">
             <h2 style={{ marginBottom: 0 }}>{uiText.featuredTitle}</h2>
             <p className="meta" style={{ margin: 0 }}>{uiText.featuredDescription}</p>
           </div>
-          <Link to="/works" className="btn btn-secondary">{uiText.featuredBrowseLabel}</Link>
+          <Link to="/works" className="text-link">{uiText.featuredBrowseLabel}<InterfaceIcon name="arrow-right" /></Link>
         </div>
 
-        <div className="card-grid compact-card-grid" style={{ marginTop: "1rem" }}>
+        <div className="card-grid home-work-grid">
           {featured.map((work) => (
             <WorkCard key={work.id} work={work} />
           ))}
         </div>
       </section>
 
-      <section className="section panel stack compact-panel-stack">
-        <div className="row section-header-row" style={{ justifyContent: "space-between", alignItems: "center" }}>
+      <section className="section panel stack home-support">
+        <div className="section-heading">
           <h2 style={{ margin: 0 }}>{uiText.supportTitle}</h2>
-          <Link to="/support" className="btn btn-secondary">前往支持页</Link>
+          <Link to="/support" className="text-link">前往支持页<InterfaceIcon name="arrow-right" /></Link>
         </div>
 
         <p style={{ margin: 0 }}>{homeContent.body}</p>
@@ -131,6 +124,6 @@ export function HomePage(): JSX.Element {
           <Link to="/contact" className="btn btn-secondary">查看联系入口</Link>
         </div>
       </section>
-    </>
+    </div>
   );
 }

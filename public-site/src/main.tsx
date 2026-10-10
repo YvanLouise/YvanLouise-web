@@ -6,6 +6,7 @@ import { App } from "./App";
 import "@shared/styles/tokens.css";
 import "@shared/styles/main.css";
 import "./enhancements.css";
+import "./polish.css";
 
 function normalizeBasePath(value: string): string {
   if (!value) {

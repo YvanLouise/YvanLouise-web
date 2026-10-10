@@ -38,7 +38,7 @@ export function PublicSiteLayout({ children, embedded = false }: PublicSiteLayou
 
   return (
     <SiteSettingsProvider value={settings}>
-      <div className="page-shell">
+      <div className="page-shell public-site">
         <a href="#main-content" className="skip-link">
           {settings.uiText.nav.skipToContent}
         </a>

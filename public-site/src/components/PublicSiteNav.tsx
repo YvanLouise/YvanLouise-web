@@ -2,6 +2,7 @@
 import { useEffect, useRef } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { SiteSettings } from "@shared/types";
+import { InterfaceIcon } from "@shared/components/shared/InterfaceIcon";
 
 interface PublicSiteNavProps {
   settings: SiteSettings;
@@ -60,6 +61,7 @@ export function PublicSiteNav({ settings }: PublicSiteNavProps): JSX.Element {
           aria-controls="mobile-nav"
           onClick={() => setDrawerOpen((value) => !value)}
         >
+          <InterfaceIcon name={drawerOpen ? "close" : "menu"} />
           {nav.menu}
         </button>
       </div>
