@@ -1,8 +1,11 @@
 ﻿import { useMemo, useState } from "react";
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef } from "react";
+import { LayoutGroup, motion, useReducedMotion } from "framer-motion";
 import { NavLink, useLocation } from "react-router-dom";
 import { SiteSettings } from "@shared/types";
 import { InterfaceIcon } from "@shared/components/shared/InterfaceIcon";
+import { preloadRoute } from "../lib/routePages";
+import { routeEase } from "../lib/routeMotion";
 
 interface PublicSiteNavProps {
   settings: SiteSettings;
@@ -13,6 +16,8 @@ export function PublicSiteNav({ settings }: PublicSiteNavProps): JSX.Element {
   const headerRef = useRef<HTMLElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const location = useLocation();
+  const navigationId = useId();
+  const reduced = useReducedMotion();
   useEffect(() => setDrawerOpen(false), [location.key]);
   useEffect(() => {
     if (!drawerOpen) return;
@@ -45,13 +50,25 @@ export function PublicSiteNav({ settings }: PublicSiteNavProps): JSX.Element {
           {title}
         </NavLink>
 
-        <nav className="nav-links" aria-label={nav.mainNavAria}>
-          {links.map((link) => (
-            <NavLink key={link.to} to={link.to} end={link.end} className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>
-              {link.label}
-            </NavLink>
-          ))}
-        </nav>
+        <LayoutGroup id={navigationId}>
+          <nav className="nav-links" aria-label={nav.mainNavAria}>
+            {links.map((link) => (
+              <NavLink
+                key={link.to}
+                to={link.to}
+                end={link.end}
+                className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}
+                onPointerEnter={() => { void preloadRoute(link.to).catch(() => undefined); }}
+                onFocus={() => { void preloadRoute(link.to).catch(() => undefined); }}
+              >
+                {({ isActive }) => <>
+                  {link.label}
+                  {isActive ? <motion.span className="nav-indicator" layoutId="active-page" transition={{ duration: reduced ? 0 : 0.32, ease: routeEase }} aria-hidden="true" /> : null}
+                </>}
+              </NavLink>
+            ))}
+          </nav>
+        </LayoutGroup>
 
         <button
           type="button"

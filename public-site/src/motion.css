@@ -1,0 +1,46 @@
+.public-site .route-page {
+  min-width: 0;
+  display: flow-root;
+}
+
+.public-site .route-page[data-route-presence="exiting"] { pointer-events: none; }
+.public-site .route-fallback { min-height: 40vh; }
+
+.public-site .route-pending {
+  position: fixed;
+  inset: 0 0 auto;
+  height: 2px;
+  z-index: 150;
+  overflow: hidden;
+  pointer-events: none;
+  background: #6ee4cb18;
+}
+
+.public-site .route-pending-line {
+  display: block;
+  width: 35%;
+  height: 100%;
+  background: var(--accent);
+  animation: route-loading 1.1s cubic-bezier(.4, 0, .2, 1) infinite;
+}
+
+.public-site .nav-links .nav-link { position: relative; }
+.public-site .nav-links .nav-link.active { border-bottom-color: transparent; }
+.public-site .nav-indicator {
+  position: absolute;
+  inset: auto 0 -2px;
+  height: 2px;
+  background: var(--accent);
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+@keyframes route-loading {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(390%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .public-site .route-page { transform: none !important; opacity: 1 !important; }
+  .public-site .route-pending-line { width: 100%; animation: none; }
+}
