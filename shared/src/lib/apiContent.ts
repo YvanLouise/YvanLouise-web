@@ -1,14 +1,15 @@
-import { SiteContentSnapshot, SiteSettings } from "../types";
-import { cloneSiteContent, getBundledSiteContent, normalizeSiteContent, toSiteContentFile } from "./contentSnapshot";
+import type { SiteContentFile, SiteContentSnapshot } from "../types";
+import { cloneSiteContent, normalizeSiteContent, toSiteContentFile } from "./contentSnapshot";
 import { PUBLIC_CONTENT_BASE, STATIC_CONTENT_URL, STATIC_PUBLIC_SITE_MODE } from "./apiEnvironment";
 import { requestJson } from "./requestJson";
 import { adminFunctionRequest } from "./apiRequests";
-import { writeCachedPage, writeCachedSiteSettings, writeCachedWorks } from "./siteCache";
+import { writeCachedPages, writeCachedSiteSettings, writeCachedWorks } from "./siteCache";
+import { createSharedRequest } from "./sharedRequest";
+import { isWorkDetail } from "./workDetail";
 
 let adminContentCache: SiteContentSnapshot | null = null;
-let publicContentCache: SiteContentSnapshot | null = null;
-let publicContentRequest: Promise<SiteContentSnapshot> | null = null;
-let publicContentExpiresAt = 0;
+let normalizedFile: { source: SiteContentFile; snapshot: SiteContentSnapshot } | undefined;
+let bundledSnapshot: Promise<SiteContentSnapshot> | undefined;
 
 function nowIso(): string {
   return new Date().toISOString();
@@ -17,7 +18,7 @@ function nowIso(): string {
 function syncSnapshotCaches(snapshot: SiteContentSnapshot): void {
   writeCachedWorks(snapshot.works);
   writeCachedSiteSettings(snapshot.siteSettings);
-  snapshot.pages.forEach((page) => writeCachedPage(page));
+  writeCachedPages(snapshot.pages);
 }
 
 function updateAdminContentCache(snapshot: SiteContentSnapshot): SiteContentSnapshot {
@@ -27,58 +28,32 @@ function updateAdminContentCache(snapshot: SiteContentSnapshot): SiteContentSnap
   return cloneSiteContent(next);
 }
 
-async function fetchPublicContentSnapshot(): Promise<SiteContentSnapshot> {
-  if (STATIC_PUBLIC_SITE_MODE) {
-    const body = await requestJson<ReturnType<typeof toSiteContentFile>>(STATIC_CONTENT_URL, { cache: "no-cache" });
-    return normalizeSiteContent(body);
-  }
+// The shell and lazy route can mount at different times on a direct visit.
+// Work navigation and explicit retries can request revalidation.
+export const loadPublicFile = createSharedRequest(async (): Promise<SiteContentFile> => {
+  const options: RequestInit = { cache: "no-cache" };
+  const file = STATIC_PUBLIC_SITE_MODE
+    ? await requestJson<SiteContentFile>(STATIC_CONTENT_URL, options)
+    : (await requestJson<{ content?: SiteContentFile }>(`${PUBLIC_CONTENT_BASE}/public-content`, options)).content;
+  if (!file || typeof file !== "object" || Array.isArray(file)) throw new Error("网站内容格式异常，请稍后重试。");
+  return file;
+}, STATIC_PUBLIC_SITE_MODE ? 30_000 : 0);
 
-  const body = await requestJson<{ content?: unknown }>(`${PUBLIC_CONTENT_BASE}/public-content`);
-  return normalizeSiteContent((body.content ?? {}) as ReturnType<typeof toSiteContentFile>);
-}
-
-export function getStaticContentSnapshot(): SiteContentSnapshot {
-  return getBundledSiteContent();
-}
-
-export function getStaticSiteSettings(): SiteSettings {
-  return getStaticContentSnapshot().siteSettings;
-}
-
-export async function loadPublicContent(force = false): Promise<SiteContentSnapshot> {
-  if (publicContentCache && !force && Date.now() < publicContentExpiresAt) {
-    return cloneSiteContent(publicContentCache);
-  }
-
-  if (!publicContentRequest) {
-    publicContentRequest = fetchPublicContentSnapshot()
-      .then((snapshot) => {
-        publicContentExpiresAt = Date.now() + 60000;
-        publicContentCache = cloneSiteContent(snapshot);
-        syncSnapshotCaches(snapshot);
-        return snapshot;
-      })
-      .catch(() => {
-        publicContentExpiresAt = Date.now() + 5000;
-        if (publicContentCache) {
-          return publicContentCache;
-        }
-
-        const fallback = getStaticContentSnapshot();
-        publicContentCache = cloneSiteContent(fallback);
-        syncSnapshotCaches(fallback);
-        return fallback;
-      });
-  }
-
-  const request = publicContentRequest;
-
+export async function loadPublicContent(): Promise<SiteContentSnapshot> {
   try {
-    return cloneSiteContent(await request);
-  } finally {
-    if (publicContentRequest === request) {
-      publicContentRequest = null;
+    const file = await loadPublicFile();
+    if (normalizedFile?.source !== file) {
+      const snapshot = normalizeSiteContent(file);
+      if (Array.isArray(file.works) && file.works.every(isWorkDetail)) writeCachedWorks(file.works);
+      else snapshot.works = snapshot.works.filter(isWorkDetail);
+      writeCachedSiteSettings(snapshot.siteSettings);
+      writeCachedPages(snapshot.pages);
+      normalizedFile = { source: file, snapshot };
     }
+    return normalizedFile.snapshot;
+  } catch {
+    if (normalizedFile) return normalizedFile.snapshot;
+    return bundledSnapshot ??= import("@content/site-content.json").then(module => normalizeSiteContent(module.default as SiteContentFile));
   }
 }
 

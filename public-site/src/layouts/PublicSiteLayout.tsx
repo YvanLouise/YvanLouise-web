@@ -2,10 +2,14 @@
 import { SiteFooter } from "@shared/components/shared/SiteFooter";
 import { SiteSettingsProvider } from "@shared/context/SiteSettingsContext";
 import { getSiteSettings } from "@shared/lib/api";
+import { loadPublicContent } from "@shared/lib/apiContent";
+import { LEGACY_BACKEND_MODE } from "@shared/lib/apiEnvironment";
 import { createHydrationSafeSiteSettings, readCachedSiteSettings } from "@shared/lib/siteCache";
-import { SiteSettings } from "@shared/types";
+import type { PublicMedia, SiteSettings } from "@shared/types";
 import { PublicSiteNav } from "../components/PublicSiteNav";
 import { useLocation } from "react-router-dom";
+import { SavedWorksProvider } from "../components/SavedWorks";
+import { PublicMediaProvider } from "../components/PublicImage";
 
 interface PublicSiteLayoutProps extends PropsWithChildren {
   embedded?: boolean;
@@ -13,6 +17,7 @@ interface PublicSiteLayoutProps extends PropsWithChildren {
 
 export function PublicSiteLayout({ children, embedded = false }: PublicSiteLayoutProps): JSX.Element {
   const [settings, setSettings] = useState<SiteSettings>(() => readCachedSiteSettings() ?? createHydrationSafeSiteSettings());
+  const [media, setMedia] = useState<PublicMedia>();
   const { pathname } = useLocation();
   useEffect(() => {
     if (pathname.startsWith("/works/")) return;
@@ -23,13 +28,15 @@ export function PublicSiteLayout({ children, embedded = false }: PublicSiteLayou
   useEffect(() => {
     let mounted = true;
 
-    void getSiteSettings()
-      .then((response) => {
-        if (mounted) {
-          setSettings(response);
-        }
-      })
-      .catch(() => undefined);
+    if (LEGACY_BACKEND_MODE) {
+      void getSiteSettings().then(response => { if (mounted) setSettings(response); }).catch(() => undefined);
+    } else {
+      void loadPublicContent().then(snapshot => {
+        if (!mounted) return;
+        setSettings(snapshot.siteSettings);
+        setMedia(snapshot.publicMedia);
+      }).catch(() => undefined);
+    }
 
     return () => {
       mounted = false;
@@ -37,9 +44,14 @@ export function PublicSiteLayout({ children, embedded = false }: PublicSiteLayou
   }, []);
 
   return (
-    <SiteSettingsProvider value={settings}>
+    <SiteSettingsProvider value={settings}><PublicMediaProvider value={media}><SavedWorksProvider>
       <div className="page-shell public-site">
-        <a href="#main-content" className="skip-link">
+        <a href={`${window.location.pathname}${window.location.search}#main-content`} className="skip-link" onClick={event => {
+          event.preventDefault();
+          const main = document.getElementById("main-content");
+          main?.scrollIntoView({ block: "start" });
+          main?.focus({ preventScroll: true });
+        }}>
           {settings.uiText.nav.skipToContent}
         </a>
 
@@ -49,6 +61,6 @@ export function PublicSiteLayout({ children, embedded = false }: PublicSiteLayou
 
         {embedded ? null : <SiteFooter settings={settings} />}
       </div>
-    </SiteSettingsProvider>
+    </SavedWorksProvider></PublicMediaProvider></SiteSettingsProvider>
   );
 }

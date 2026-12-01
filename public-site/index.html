@@ -31,24 +31,31 @@
         var basePath = /\.github\.io$/i.test(window.location.hostname) ? repoBase : "/";
         var base = document.querySelector("base");
         base.href = basePath;
-        if (!redirect || redirect.indexOf("//") === 0 || redirect.indexOf("\\") !== -1) return;
-
-        if (redirect.charAt(0) !== "/") {
-          redirect = "/" + redirect;
+        if (redirect && redirect.indexOf("//") !== 0 && redirect.indexOf("\\") === -1) {
+          var route = redirect.charAt(0) === "/" ? redirect : "/" + redirect;
+          var target = basePath.replace(/\/$/, "") + route;
+          var resolved = new URL(target, window.location.origin);
+          if (resolved.origin === window.location.origin && resolved.pathname.indexOf(basePath) === 0) {
+            window.history.replaceState(null, "", resolved.pathname + resolved.search + resolved.hash);
+          }
         }
 
-        var target = basePath === "/"
-          ? redirect
-          : basePath.replace(/\/$/, "") + redirect;
-
-        var resolved = new URL(target, window.location.origin);
-        if (resolved.origin === window.location.origin && resolved.pathname.indexOf(basePath) === 0) {
-          window.history.replaceState(null, "", resolved.pathname + resolved.search + resolved.hash);
+        var workChunks = __WORK_PAGE_CHUNKS__;
+        var currentPath = window.location.pathname.slice(basePath.length - 1).replace(/\/+$/, "");
+        var workChunk = /^\/works\/[^/]+$/i.test(currentPath) ? workChunks.WorkDetailPage
+          : /^(?:\/preview)?\/works$/i.test(currentPath) ? workChunks.WorksPage : "";
+        if (workChunk) {
+          var preload = document.createElement("link");
+          preload.rel = "modulepreload";
+          preload.href = workChunk;
+          preload.crossOrigin = "anonymous";
+          document.head.appendChild(preload);
         }
       })();
     </script>
-    <link rel="icon" type="image/png" href="./favicon-yl.png" />
-    <link rel="apple-touch-icon" href="./favicon-yl.png" />
+    <!-- public-content-preload -->
+    <link rel="icon" type="image/png" href="./__FAVICON__" />
+    <link rel="apple-touch-icon" href="./__TOUCH_ICON__" />
     <meta name="theme-color" content="#0B1C2A" />
   </head>
   <body>

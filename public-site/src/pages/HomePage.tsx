@@ -1,13 +1,13 @@
 ﻿import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { InterfaceIcon } from "@shared/components/shared/InterfaceIcon";
-import { WorkCard } from "@shared/components/shared/WorkCard";
+import { WorkCard } from "../components/WorkCard";
+import { PublicImage } from "../components/PublicImage";
 import { useSiteSettings } from "@shared/context/SiteSettingsContext";
 import { getSamplePage } from "@shared/data/sampleData";
 import { getPage, getWorks } from "@shared/lib/api";
 import { resolveFeaturedWorks } from "@shared/lib/featuredWorks";
 import { readCachedPage, readCachedWorks } from "@shared/lib/siteCache";
-import { resolveMediaUrl } from "@shared/lib/workMedia";
 import { PageContent, Work } from "@shared/types";
 
 export function HomePage(): JSX.Element {
@@ -32,8 +32,8 @@ export function HomePage(): JSX.Element {
 
   const featured = useMemo(() => resolveFeaturedWorks(allWorks, settings.featuredWorkIds), [allWorks, settings.featuredWorkIds]);
   const uiText = settings.uiText.home;
-  const bannerImageUrl = resolveMediaUrl(settings.bannerImageUrl);
-  const avatarImageUrl = resolveMediaUrl(settings.avatarImageUrl);
+  const bannerImageUrl = settings.bannerImageUrl.trim();
+  const avatarImageUrl = settings.avatarImageUrl.trim();
   const showBannerImage = Boolean(bannerImageUrl) && !bannerFailed;
   const showAvatarImage = Boolean(avatarImageUrl) && !avatarFailed;
   const titleLines = homeContent.title === "从零开始的独立创作之旅"
@@ -57,7 +57,7 @@ export function HomePage(): JSX.Element {
         <aside className="profile-card panel compact-profile-card">
           <div className="profile-banner-surface">
             {showBannerImage ? (
-              <img className="profile-banner-image" src={bannerImageUrl} alt="个人名片横幅图" decoding="async" onError={() => setBannerFailed(true)} />
+              <PublicImage className="profile-banner-image" src={bannerImageUrl} sizes="(max-width: 860px) calc(100vw - 2rem), (max-width: 1120px) 340px, 460px" alt="个人名片横幅图" fetchPriority="high" decoding="async" onError={() => setBannerFailed(true)} />
             ) : (
               <div className="editable-image-placeholder" aria-hidden="true" />
             )}
@@ -66,7 +66,7 @@ export function HomePage(): JSX.Element {
 
           <div className={`profile-avatar ${showAvatarImage ? "profile-avatar-has-image" : ""}`}>
             {showAvatarImage ? (
-              <img className="profile-avatar-image" src={avatarImageUrl} alt={`${settings.siteTitle} 的头像`} decoding="async" onError={() => setAvatarFailed(true)} />
+              <PublicImage className="profile-avatar-image" src={avatarImageUrl} sizes="100px" alt={`${settings.siteTitle} 的头像`} decoding="async" onError={() => setAvatarFailed(true)} />
             ) : (
               <span className="profile-avatar-fallback" aria-hidden="true" />
             )}

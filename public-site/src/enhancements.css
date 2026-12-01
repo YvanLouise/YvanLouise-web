@@ -82,3 +82,25 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 @media (prefers-reduced-motion: reduce) {
   .work-list-media { transition: none; }
 }
+
+.filter-count { font-size: .75em; opacity: .7; margin-left: .25rem; }
+.saved-filter-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; margin-top: 1rem; }
+.saved-filter { display: flex; align-items: center; gap: .5rem; }
+.saved-filter input { width: 1.1rem; height: 1.1rem; accent-color: var(--accent); }
+.save-work[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.works-pagination { display: flex; justify-content: center; flex-wrap: wrap; gap: .6rem; padding-top: 1.5rem; }
+#work-results, #main-content { scroll-margin-top: 6rem; }
+.work-cover-fallback { display: none; padding: 2rem; text-align: center; color: var(--text-secondary); }
+.work-list-cover[hidden] { display: none; }
+.work-list-cover[hidden] + .work-cover-fallback { display: block; }
+.inquiry-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.2rem; }
+.inquiry-wide { grid-column: 1 / -1; }
+.inquiry-composer label { display: grid; gap: .5rem; min-width: 0; }
+.inquiry-composer input, .inquiry-composer textarea, .inquiry-composer select { width: 100%; min-width: 0; }
+.inquiry-composer textarea { resize: vertical; min-height: 8rem; }
+.inquiry-composer p:empty { display: none; }
+.support-card .btn { margin-top: 1rem; }
+@media (max-width: 600px) {
+  .inquiry-fields { grid-template-columns: minmax(0, 1fr); }
+  .inquiry-composer .cta-row .btn { flex: 1 1 auto; }
+}

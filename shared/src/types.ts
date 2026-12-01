@@ -253,6 +253,11 @@ export interface AdminCredentials {
   password: string;
 }
 
+export interface PublicMedia {
+  images: Record<string, Array<{ url: string; width: number }>>;
+  audio: Record<string, string>;
+}
+
 export interface SiteContentFile {
   generatedAt?: string;
   works?: Work[];
@@ -260,6 +265,7 @@ export interface SiteContentFile {
   siteSettings?: Partial<SiteSettings>;
   featuredWorkIds?: string[];
   uiText?: SiteUiText;
+  publicMedia?: PublicMedia;
 }
 
 export interface SiteContentSnapshot {
@@ -267,6 +273,7 @@ export interface SiteContentSnapshot {
   works: Work[];
   pages: PageContent[];
   siteSettings: SiteSettings;
+  publicMedia?: PublicMedia;
 }
 
 

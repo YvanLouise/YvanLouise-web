@@ -10,21 +10,38 @@ const contentDir = fileURLToPath(new URL("../content", import.meta.url));
 const sharedPublicDir = fileURLToPath(new URL("../content/public", import.meta.url));
 const appPublicDir = fileURLToPath(new URL("./public", import.meta.url));
 
-function copyAppPublicFiles(repoBase: string, assetBase: string): Plugin {
+function publicSiteAssets(repoBase: string, assetBase: string): Plugin {
   return {
-    name: "copy-app-public-files",
-    transformIndexHtml(html) {
-      return html.replaceAll("__REPOSITORY_BASE__", repoBase).replaceAll("__ASSET_BASE__", assetBase);
-    },
-    closeBundle() {
-      if (!fs.existsSync(appPublicDir)) {
-        return;
+    name: "public-site-assets",
+    transformIndexHtml(html, { server, bundle }) {
+      const workChunks: Record<string, string> = {};
+      for (const output of Object.values(bundle ?? {})) {
+        if (output.type === "chunk" && (output.name === "WorksPage" || output.name === "WorkDetailPage")) {
+          workChunks[output.name] = output.fileName;
+        }
       }
-
-      const outDir = path.resolve(process.cwd(), "dist");
+      return html.replaceAll("__REPOSITORY_BASE__", repoBase)
+        .replaceAll("__ASSET_BASE__", assetBase)
+        .replace("__WORK_PAGE_CHUNKS__", JSON.stringify(workChunks))
+        .replace("<!-- public-content-preload -->", server ? "" : '<link rel="preload" as="fetch" crossorigin href="./site-content.json" />')
+        .replace("__FAVICON__", server ? "favicon-yl.png" : "favicon-yl-48.png")
+        .replace("__TOUCH_ICON__", server ? "favicon-yl.png" : "favicon-yl-180.png");
+    },
+    configureServer(server) {
+      server.middlewares.use("/favicon-yl.png", (_req, res, next) => {
+        const icon = fs.createReadStream(path.join(appPublicDir, "favicon-yl.png"));
+        icon.once("error", next);
+        res.setHeader("Content-Type", "image/png");
+        icon.pipe(res);
+      });
+    },
+    async writeBundle({ dir }) {
+      const { writePublicMedia } = await import("./build/publicMedia");
+      const outDir = path.resolve(dir ?? "dist");
       fs.cpSync(appPublicDir, outDir, { recursive: true, force: true });
       const notFoundPath = path.join(outDir, "404.html");
       fs.writeFileSync(notFoundPath, fs.readFileSync(notFoundPath, "utf8").replaceAll("__REPOSITORY_BASE__", repoBase));
+      await writePublicMedia(outDir, sharedPublicDir, path.join(appPublicDir, "favicon-yl.png"), message => this.warn(message));
     }
   };
 }
@@ -35,7 +52,7 @@ export default defineConfig(({ mode }) => {
   const assetBase = (env.VITE_BASE_PATH || "/").replace(/[^a-zA-Z0-9_./-]/g, "");
 
   return {
-    plugins: [react(), copyAppPublicFiles(repoBase, assetBase), localLauncherPlugin("public-site", path.dirname(contentDir), env.VITE_API_BASE_URL?.trim() || "")],
+    plugins: [react(), publicSiteAssets(repoBase, assetBase), localLauncherPlugin("public-site", path.dirname(contentDir), env.VITE_API_BASE_URL?.trim() || "")],
     define: mode === "production" ? {
       "import.meta.env.VITE_API_BASE_URL": JSON.stringify(""),
       "import.meta.env.VITE_SITE_RUNTIME": JSON.stringify("public")
@@ -49,7 +66,6 @@ export default defineConfig(({ mode }) => {
     publicDir: sharedPublicDir,
     base: "./",
     build: {
-      cssCodeSplit: false,
       rollupOptions: {
         output: {
           entryFileNames: "assets/public-site-[hash].js",

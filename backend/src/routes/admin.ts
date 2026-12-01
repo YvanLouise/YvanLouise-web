@@ -167,6 +167,17 @@ export function createAdminRouter(store: SiteStore): Router {
 
   router.use(requireAdmin);
 
+  router.get("/dashboard", async (_req, res, next) => {
+    try {
+      const [works, pages, siteSettings, messages, reviews] = await Promise.all([
+        store.getWorks(), store.getPages(), store.getSiteSettings(), store.getMessages(), store.getReviews()
+      ]);
+      res.set("Cache-Control", "no-store").json({ works, pages, siteSettings, messages, reviews });
+    } catch (error) {
+      next(error);
+    }
+  });
+
   router.post("/assets", async (req, res, next) => {
     try {
       const payload = uploadSchema.parse(req.body);

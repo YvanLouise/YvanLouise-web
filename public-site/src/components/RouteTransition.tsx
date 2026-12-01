@@ -1,10 +1,9 @@
-import { AnimatePresence, useReducedMotion } from "framer-motion";
-import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useLocation, useNavigationType, type Location } from "react-router-dom";
 import { PageErrorBoundary } from "@shared/components/shared/PageErrorBoundary";
-import { PageTransition } from "./PageTransition";
-import { routeDirection, type RouteDirection } from "../lib/routeMotion";
+import { routeDirection, routePage, type RouteDirection } from "../lib/routeMotion";
 import { preloadRoute } from "../lib/routePages";
+import { preloadWorkCollection } from "../lib/workDetailData";
 
 interface RouteFrame {
   location: Location;
@@ -15,7 +14,6 @@ interface RouteFrame {
 export function RouteTransition({ children, embedded }: { children: (location: Location) => ReactNode; embedded: boolean }): JSX.Element {
   const location = useLocation();
   const navigationType = useNavigationType();
-  const reduced = Boolean(useReducedMotion()) || embedded;
   const [frame, setFrame] = useState<RouteFrame>(() => ({ location, direction: 0 }));
   const [pending, setPending] = useState(false);
   const committed = useRef(location);
@@ -34,6 +32,10 @@ export function RouteTransition({ children, embedded }: { children: (location: L
     const index: number | undefined = window.history.state?.idx;
     const delta = navigationType === "POP" && index !== undefined && previousIndex.current !== undefined ? index - previousIndex.current : undefined;
     previousIndex.current = index;
+    if (current === location) {
+      setPending(false);
+      return;
+    }
     scrollPositions.current.set(current.key, { x: window.scrollX, y: window.scrollY });
     if (scrollPositions.current.size > 50) scrollPositions.current.delete(scrollPositions.current.keys().next().value!);
 
@@ -45,6 +47,8 @@ export function RouteTransition({ children, embedded }: { children: (location: L
     }
 
     const showPending = window.setTimeout(() => { if (active) setPending(true); }, 180);
+    const page = routePage(location.pathname);
+    if (page === "works" || page === "workDetail") preloadWorkCollection(location.key);
     // Keep the current page mounted until its replacement's code is ready.
     void preloadRoute(location.pathname).catch(() => undefined).then(() => {
       if (!active) return;
@@ -59,7 +63,7 @@ export function RouteTransition({ children, embedded }: { children: (location: L
     return () => { active = false; clearTimeout(showPending); };
   }, [location, navigationType]);
 
-  const preparePage = useCallback(() => {
+  useLayoutEffect(() => {
     if (committed.current.pathname === frame.location.pathname) return;
     committed.current = frame.location;
     window.scrollTo({ left: frame.scroll?.x ?? 0, top: frame.scroll?.y ?? 0, behavior: "auto" });
@@ -70,17 +74,14 @@ export function RouteTransition({ children, embedded }: { children: (location: L
     document.getElementById("main-content")?.setAttribute("aria-busy", String(pending));
   }, [pending]);
 
-  const motion = { direction: frame.direction, reduced };
   return <>
     {pending ? <div className="route-pending" role="status"><span className="sr-only">页面加载中…</span><span className="route-pending-line" aria-hidden="true" /></div> : null}
-    <AnimatePresence mode="wait" initial={false} custom={motion}>
-      <PageTransition key={frame.location.pathname} path={frame.location.pathname} motion={motion} onReady={preparePage}>
-        <PageErrorBoundary>
-          <Suspense fallback={<section className="status-card route-fallback" role="status">页面加载中...</section>}>
-            {children(frame.location)}
-          </Suspense>
-        </PageErrorBoundary>
-      </PageTransition>
-    </AnimatePresence>
+    <div key={frame.location.pathname} className="route-page" data-route-path={frame.location.pathname} data-route-direction={embedded ? 0 : frame.direction}>
+      <PageErrorBoundary>
+        <Suspense fallback={<section className="status-card route-fallback" role="status">页面加载中...</section>}>
+          {children(frame.location)}
+        </Suspense>
+      </PageErrorBoundary>
+    </div>
   </>;
 }

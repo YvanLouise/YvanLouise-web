@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useSiteSettings } from "../../context/SiteSettingsContext";
 import { resolveMediaUrl } from "../../lib/workMedia";
-import { clipBounds, ensureAudioReady } from "../../lib/audioPlayback";
+import { clipBounds, ensureAudioReady, musicPreviewKey } from "../../lib/audioPlayback";
 import type { MusicPreviewClip } from "../../types";
 import { InterfaceIcon } from "./InterfaceIcon";
 
@@ -10,7 +10,7 @@ function formatSeconds(value: number): string {
   return `${Math.floor(safe / 60)}:${(safe % 60).toString().padStart(2, "0")}`;
 }
 
-export function MusicPreviewPanel({ clips }: { clips: MusicPreviewClip[] }): JSX.Element {
+export function MusicPreviewPanel({ clips, previews }: { clips: MusicPreviewClip[]; previews?: Record<string, string> }): JSX.Element {
   const { uiText } = useSiteSettings();
   const copy = uiText.works;
   const audioRef = useRef<HTMLAudioElement>(null);
@@ -57,9 +57,20 @@ export function MusicPreviewPanel({ clips }: { clips: MusicPreviewClip[] }): JSX
     setError("");
     if (!resume) { setElapsed(0); setDuration(0); boundsRef.current = null; }
     try {
-      await ensureAudioReady(audio, resolveMediaUrl(clip.sourceUrl), request.signal);
+      const original = resolveMediaUrl(clip.sourceUrl);
+      const preview = resolveMediaUrl(previews?.[musicPreviewKey(clip)]);
+      let trimmed = Boolean(preview) && (!resume || audio.getAttribute("src") === preview);
+      try {
+        await ensureAudioReady(audio, trimmed ? preview : original, request.signal);
+      } catch (cause) {
+        if (!trimmed || request.signal.aborted) throw cause;
+        trimmed = false;
+        await ensureAudioReady(audio, original, request.signal);
+      }
       if (request.signal.aborted) return;
-      const bounds = clipBounds(clip.startTime, clip.endTime, audio.duration);
+      const bounds = trimmed
+        ? clipBounds(0, clip.endTime - clip.startTime, audio.duration)
+        : clipBounds(clip.startTime, clip.endTime, audio.duration);
       boundsRef.current = bounds;
       setDuration(bounds.end - bounds.start);
       if (!resume || audio.currentTime < bounds.start || audio.currentTime >= bounds.end) audio.currentTime = bounds.start;
@@ -126,7 +137,7 @@ export function MusicPreviewPanel({ clips }: { clips: MusicPreviewClip[] }): JSX
     </div>
     <p className="meta" role="status" style={{ margin: 0 }}>{status}</p>
     <audio ref={audioRef} preload="none" onTimeUpdate={onTimeUpdate} onEnded={() => setPhase("ended")} onError={() => {
-      if (requestRef.current && !requestRef.current.signal.aborted) { setError("音频加载失败，请重试或选择其他曲目。"); setPhase("error"); }
+      if (phase !== "loading" && requestRef.current && !requestRef.current.signal.aborted) { setError("音频加载失败，请重试或选择其他曲目。"); setPhase("error"); }
     }} />
   </section>;
 }

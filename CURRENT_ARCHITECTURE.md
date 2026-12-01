@@ -20,7 +20,9 @@ Do not restore public content from old backend stores, Supabase exports, Netlify
 
 ## Generated And Legacy Paths
 
-- `public-site/dist` and `admin-site/dist` are generated build outputs and may be deleted before rebuilding.
+- `public-site/dist`, `admin-site/dist`, and `backend/dist` are generated build outputs and may be deleted before rebuilding with `npm run build`.
+- `.codegraph`, `.omo`, `.local-admin` logs, Vite caches, and `*.tsbuildinfo` are local generated state, not application content. Preserve active launcher logs and locks while services are running.
+- Public uploads may be removed only after checking both content snapshots, fallback content, source references, and local data. `tests/public-assets.test.ts` verifies that current and fallback media references still exist.
 - `backend/uploads` is a legacy placeholder and should keep only `.gitkeep`.
 - Netlify, Supabase, Render, R2, and Vercel files are historical references unless a future migration explicitly reactivates them.
 
@@ -75,6 +77,8 @@ For full repository uploads on Windows, `update-github.bat` and the compatibilit
 
 - Run `npm test` for request, cache, search, audio and publishing-path regression tests.
 - Run `npm run ci` for tests and all three production builds.
+- Public builds generate responsive WebP images and smaller icons from the original assets. The runtime copy of `site-content.json` lists the generated variants.
+- GitHub Pages builds use FFmpeg to encode the configured local audio excerpts. For local builds, put FFmpeg on PATH or set `FFMPEG_PATH`. Playback can use the original uploads when no excerpt is available.
 - Public production builds always use static content, even when a local `.env` sets an API URL.
 - `VITE_BASE_PATH=/` builds for a root/custom domain; `VITE_BASE_PATH=/YvanLouise-web/` builds for the GitHub project URL. The deployment workflow reads `base_path` from `actions/configure-pages`, including domains configured directly in Pages settings.
 - For local root-path preview in PowerShell: `$env:VITE_BASE_PATH='/'; npm run build:public-site`, then `npm --workspace public-site run preview`.

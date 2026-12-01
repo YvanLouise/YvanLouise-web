@@ -66,8 +66,12 @@ export function parseUiText(value: string, template: SiteSettings["uiText"]): Si
 
 export function filterAdminWorks(works: Work[], query: string, type: string, sort: string): Work[] {
   const terms = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
-  const result = works.filter(work => (type === "all" || work.type === type) && terms.every(term =>
-    `${work.title} ${work.summary} ${work.platform ?? ""} ${work.status ?? ""}`.toLocaleLowerCase().includes(term)));
+  const result = works.filter(work => {
+    if (type !== "all" && work.type !== type) return false;
+    if (!terms.length) return true;
+    const text = `${work.title} ${work.summary} ${work.platform ?? ""} ${work.status ?? ""}`.toLocaleLowerCase();
+    return terms.every(term => text.includes(term));
+  });
   if (sort === "title") result.sort((a, b) => a.title.localeCompare(b.title, "zh-CN"));
   if (sort === "date") result.sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
   return result;

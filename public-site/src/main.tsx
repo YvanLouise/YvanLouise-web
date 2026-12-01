@@ -1,7 +1,6 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
-import { MotionConfig } from "framer-motion";
 import { App } from "./App";
 import "@shared/styles/tokens.css";
 import "@shared/styles/main.css";
@@ -42,10 +41,8 @@ function resolveRuntimeBasename(): string {
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    <MotionConfig reducedMotion="user">
-      <BrowserRouter basename={resolveRuntimeBasename()} future={{ v7_relativeSplatPath: true, v7_startTransition: true }}>
-        <App />
-      </BrowserRouter>
-    </MotionConfig>
+    <BrowserRouter basename={resolveRuntimeBasename()} future={{ v7_relativeSplatPath: true, v7_startTransition: true }}>
+      <App />
+    </BrowserRouter>
   </React.StrictMode>
 );

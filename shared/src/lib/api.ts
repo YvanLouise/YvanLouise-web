@@ -27,6 +27,7 @@ import { clearAdminContentCache, loadAdminContent, loadPublicContent, saveAdminC
 import { LEGACY_BACKEND_MODE } from "./apiEnvironment";
 import { ApiError } from "./apiError";
 import { adminFunctionRequest, legacyRequest, publicFunctionRequest } from "./apiRequests";
+import { createSharedRequest, readSharedRequest } from "./sharedRequest";
 
 const IMAGE_MAX_UPLOAD_BYTES = 6 * 1024 * 1024;
 const AUDIO_MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
@@ -155,15 +156,7 @@ export async function getWorks(type?: WorkType): Promise<Work[]> {
 
   try {
     const snapshot = await loadPublicContent();
-    const works = type ? snapshot.works.filter((work) => work.type === type) : snapshot.works;
-    if (type) {
-      const current = readCachedWorks() ?? [];
-      const next = [...current.filter((work) => work.type !== type), ...works];
-      writeCachedWorks(next);
-    } else {
-      writeCachedWorks(works);
-    }
-    return works;
+    return type ? snapshot.works.filter((work) => work.type === type) : snapshot.works;
   } catch {
     const cachedWorks = readCachedWorks();
     if (cachedWorks) {
@@ -199,7 +192,6 @@ export async function getWorkById(workId: string): Promise<Work> {
     if (!work) {
       throw new Error("Work not found.");
     }
-    mergeCachedWork(work);
     return work;
   } catch {
     const cached = readCachedWorkById(workId);
@@ -269,9 +261,7 @@ export async function getPage(slug: string): Promise<PageContent> {
 
   try {
     const snapshot = await loadPublicContent();
-    const page = snapshot.pages.find((item) => item.slug === slug) ?? getSamplePage(slug);
-    writeCachedPage(page);
-    return page;
+    return snapshot.pages.find((item) => item.slug === slug) ?? getSamplePage(slug);
   } catch {
     return readCachedPage(slug) ?? getSamplePage(slug);
   }
@@ -289,9 +279,7 @@ export async function getSiteSettings(): Promise<SiteSettings> {
 
   try {
     const snapshot = await loadPublicContent();
-    const settings = snapshot.siteSettings;
-    writeCachedSiteSettings(settings);
-    return settings;
+    return snapshot.siteSettings;
   } catch {
     return readCachedSiteSettings() ?? createHydrationSafeSiteSettings();
   }
@@ -351,6 +339,32 @@ export async function getAdminWorks(): Promise<Work[]> {
   }
 
   return (await loadAdminContent()).works;
+}
+
+type DashboardData = Pick<SiteContentSnapshot, "works" | "pages" | "siteSettings"> & {
+  messages: Message[];
+  reviews: Review[];
+};
+
+const loadDashboard = createSharedRequest(async (): Promise<DashboardData> => {
+  if (LEGACY_BACKEND_MODE) {
+    try {
+      return await legacyRequest<DashboardData>("/api/admin/dashboard");
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.status !== 404) throw error;
+    }
+    const [works, pages, siteSettings, messages, reviews] = await Promise.all([
+      getAdminWorks(), getAdminPages(), getAdminSiteSettings(), getAdminMessages(), getAdminReviews()
+    ]);
+    return { works, pages, siteSettings, messages, reviews };
+  }
+
+  const [content, messages, reviews] = await Promise.all([loadAdminContent(), getAdminMessages(), getAdminReviews()]);
+  return { works: content.works, pages: content.pages, siteSettings: content.siteSettings, messages, reviews };
+});
+
+export function getAdminDashboard(signal: AbortSignal): Promise<DashboardData> {
+  return readSharedRequest(loadDashboard(), signal);
 }
 
 export async function createAdminWork(payload: Partial<Work>): Promise<Work> {

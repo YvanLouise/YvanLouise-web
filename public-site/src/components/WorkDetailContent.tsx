@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { workTextParts } from "@shared/lib/workDetail";
+import { PublicImage } from "./PublicImage";
 
 export function WorkDetailText({ text }: { text: string }): JSX.Element {
   return <div className="detail-prose">
@@ -17,14 +18,31 @@ export function WorkDetailOutline({ items }: { items: { id: string; label: strin
   const [active, setActive] = useState(items[0]?.id);
 
   useEffect(() => {
+    const desktop = window.matchMedia("(min-width: 981px)");
+    const sections = items.map(item => document.getElementById(item.id)).filter((node): node is HTMLElement => node !== null);
+    let frame = 0;
     const update = (): void => {
-      const passed = items.filter(item => (document.getElementById(item.id)?.getBoundingClientRect().top ?? Infinity) <= 180);
-      const current = passed[passed.length - 1];
-      setActive(current?.id ?? items[0]?.id);
+      frame = 0;
+      let current = sections[0]?.id;
+      for (let i = sections.length - 1; i >= 0; i--) {
+        if (sections[i].getBoundingClientRect().top <= 180) {
+          current = sections[i].id;
+          break;
+        }
+      }
+      setActive(current);
     };
-    update();
-    window.addEventListener("scroll", update, { passive: true });
-    return () => window.removeEventListener("scroll", update);
+    const schedule = (): void => {
+      if (desktop.matches && !frame) frame = requestAnimationFrame(update);
+    };
+    schedule();
+    window.addEventListener("scroll", schedule, { passive: true });
+    desktop.addEventListener("change", schedule);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", schedule);
+      desktop.removeEventListener("change", schedule);
+    };
   }, [items]);
 
   return <nav className="panel detail-outline stack" aria-label="本页目录">
@@ -41,10 +59,10 @@ export function WorkDetailOutline({ items }: { items: { id: string; label: strin
   </nav>;
 }
 
-export function WorkCover({ src, title }: { src?: string; title: string }): JSX.Element {
+export function WorkCover({ src, title, primary = false }: { src?: string; title: string; primary?: boolean }): JSX.Element {
   const [failed, setFailed] = useState(false);
   return <div className="detail-related-cover">{src && !failed
-    ? <img src={src} alt={`${title} 封面`} loading="lazy" decoding="async" onError={() => setFailed(true)} />
+    ? <PublicImage src={src} alt={`${title} 封面`} sizes={primary ? "(max-width: 980px) calc(100vw - 5rem), 520px" : "(max-width: 600px) 30vw, (max-width: 980px) 48vw, 360px"} loading={primary ? "eager" : "lazy"} fetchPriority={primary ? "high" : undefined} decoding="async" onError={() => setFailed(true)} />
     : <span aria-label="暂无封面">{title.slice(0, 1)}</span>}</div>;
 }
 

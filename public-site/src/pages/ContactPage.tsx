@@ -5,11 +5,17 @@ import { getSamplePage } from "@shared/data/sampleData";
 import { getPage } from "@shared/lib/api";
 import { readCachedPage } from "@shared/lib/siteCache";
 import { PageContent } from "@shared/types";
+import { safeWorkLink } from "@shared/lib/workDetail";
+import { InquiryComposer } from "../components/InquiryComposer";
 
 export function ContactPage(): JSX.Element {
   const [content, setContent] = useState<PageContent>(() => readCachedPage("contact") ?? getSamplePage("contact"));
   const settings = useSiteSettings();
-  const socialLinks = settings.socialLinks.filter((item) => item.label && item.url);
+  const socialLinks = settings.socialLinks.flatMap(item => {
+    const url = safeWorkLink(item.url);
+    return item.label.trim() && url ? [{ ...item, url }] : [];
+  });
+  const supportUrl = safeWorkLink(settings.afdianUrl);
 
   useEffect(() => {
     void getPage("contact").then(setContent).catch(() => undefined);
@@ -23,6 +29,7 @@ export function ContactPage(): JSX.Element {
         <p>{content.hero}</p>
       </section>
 
+      <InquiryComposer />
       <section className="section support-grid">
         <article className="panel stack">
           <p style={{ margin: 0 }}>{content.body}</p>
@@ -53,8 +60,8 @@ export function ContactPage(): JSX.Element {
           <div className="cta-row">
             <Link className="btn btn-primary" to="/commission">{settings.uiText.nav.commission}</Link>
             <Link className="btn btn-secondary" to="/support">{settings.uiText.nav.support}</Link>
-            {settings.afdianUrl ? (
-              <a className="btn btn-secondary" href={settings.afdianUrl} target="_blank" rel="noreferrer">
+            {supportUrl ? (
+              <a className="btn btn-secondary" href={supportUrl} target="_blank" rel="noopener noreferrer">
                 {settings.uiText.footer.afdianLabel}
               </a>
             ) : null}

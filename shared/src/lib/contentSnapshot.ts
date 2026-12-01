@@ -1,4 +1,3 @@
-import bundledContent from "@content/site-content.json";
 import { mergePagesWithSamples, sampleSettings, sampleWorks } from "../data/sampleData";
 import { SiteContentFile, SiteContentSnapshot, SiteSettings } from "../types";
 
@@ -30,22 +29,17 @@ function buildSiteSettings(raw: Partial<SiteSettings> | undefined, overrides: Si
 
 export function normalizeSiteContent(value: SiteContentFile | null | undefined): SiteContentSnapshot {
   const raw = value ?? {};
-  const works = Array.isArray(raw.works) ? clone(raw.works) : clone(sampleWorks);
-  const pages = mergePagesWithSamples(Array.isArray(raw.pages) ? clone(raw.pages) : []);
+  const works = Array.isArray(raw.works) ? raw.works : sampleWorks;
+  const pages = mergePagesWithSamples(Array.isArray(raw.pages) ? raw.pages : []);
   const siteSettings = buildSiteSettings(raw.siteSettings, raw);
 
   return {
     generatedAt: raw.generatedAt,
     works,
     pages,
-    siteSettings
+    siteSettings,
+    publicMedia: raw.publicMedia
   };
-}
-
-const bundledSnapshot = normalizeSiteContent(bundledContent as SiteContentFile);
-
-export function getBundledSiteContent(): SiteContentSnapshot {
-  return clone(bundledSnapshot);
 }
 
 export function cloneSiteContent(snapshot: SiteContentSnapshot): SiteContentSnapshot {

@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
+import { PublicImage } from "./PublicImage";
 
 function GalleryImage({ src, alt, expanded = false, onOpen }: { src: string; alt: string; expanded?: boolean; onOpen?: () => void }): JSX.Element {
   const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [retry, setRetry] = useState(0);
-  const picture = <img key={retry} src={src} alt={alt} className={expanded ? "lightbox-image" : "gallery-image"} decoding="async" onLoad={() => setLoaded(true)} onError={() => setFailed(true)} />;
+  const picture = <PublicImage key={retry} src={src} alt={alt} className={expanded ? "lightbox-image" : "gallery-image"} sizes={expanded ? undefined : "(max-width: 980px) calc(100vw - 4rem), 800px"} loading={expanded ? "eager" : "lazy"} decoding="async" onLoad={() => setLoaded(true)} onError={() => setFailed(true)} />;
   return <>
     {!failed ? onOpen ? <button type="button" className="gallery-open-image" aria-label={`放大查看：${alt}`} onClick={onOpen}>{picture}<span className="gallery-open-hint" aria-hidden="true">放大查看 ↗</span></button> : picture : null}
     {!loaded && !failed ? <span className="gallery-loading" role="status">图片加载中…</span> : null}
@@ -91,7 +92,7 @@ export function WorkGallery({ images, title }: { images: string[]; title: string
       {images.length > 1 ? <div className="cta-row"><button type="button" className="btn btn-secondary" onClick={() => move(-1)} aria-label="上一张图片">← 上一张</button><button type="button" className="btn btn-secondary" onClick={() => move(1)} aria-label="下一张图片">下一张 →</button></div> : <span className="meta">作品封面 · 原比例展示</span>}
       <button type="button" ref={openButtonRef} className="btn btn-primary" onClick={() => { swipedRef.current = false; openGallery(); }}>放大查看</button>
     </div>
-    {images.length > 1 ? <div className="detail-thumbnails" ref={thumbnailsRef} role="group" aria-label="选择图片">{images.map((src, number) => <button key={src} type="button" aria-label={`查看第 ${number + 1} 张图片`} aria-pressed={active === number} onClick={() => { setIndex(number); setZoomed(false); }}><img src={src} alt="" loading="lazy" decoding="async" onError={event => { event.currentTarget.style.visibility = "hidden"; }} /><span>{number + 1}</span></button>)}</div> : null}
+    {images.length > 1 ? <div className="detail-thumbnails" ref={thumbnailsRef} role="group" aria-label="选择图片">{images.map((src, number) => <button key={src} type="button" aria-label={`查看第 ${number + 1} 张图片`} aria-pressed={active === number} onClick={() => { setIndex(number); setZoomed(false); }}><PublicImage src={src} sizes="80px" alt="" loading="lazy" decoding="async" onError={event => { event.currentTarget.style.visibility = "hidden"; }} /><span>{number + 1}</span></button>)}</div> : null}
     <p className="meta gallery-hint">{images.length > 1 ? "支持左右方向键切图；手机上可左右滑动。" : "点击图片可放大查看，按 Esc 关闭大图。"}</p>
     {open ? <dialog ref={dialogRef} className="work-lightbox" aria-labelledby="lightbox-title" onCancel={event => { event.preventDefault(); setOpen(false); }} onClose={() => setOpen(false)}>
       <div className="lightbox-toolbar"><h2 id="lightbox-title">{title} · {active + 1} / {images.length}</h2><button type="button" className="btn btn-secondary" onClick={() => setZoomed(value => !value)}>{zoomed ? "适应窗口" : "实际尺寸"}</button><button type="button" className="btn btn-primary" autoFocus onClick={() => setOpen(false)}>关闭大图</button></div>

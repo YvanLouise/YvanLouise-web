@@ -31,10 +31,11 @@ function resolveRuntimeBasePath(): string {
   return currentPath.startsWith(repoBase) ? repoBase : "/";
 }
 
+const runtimeBase = resolveRuntimeBasePath();
+
 function joinWithRuntimeBase(relativePath: string): string {
   const normalized = relativePath.replace(/^\.?\/+/, "");
-  const base = resolveRuntimeBasePath();
-  return `${base.replace(/\/$/, "")}/${normalized}`;
+  return runtimeBase + normalized;
 }
 
 function toRelativeUploadPath(value: string): string | null {

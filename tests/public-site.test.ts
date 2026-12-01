@@ -6,6 +6,7 @@ import { requestJson } from "../shared/src/lib/requestJson";
 import { readCachedWorks, readCachedSiteSettings, readCachedPage } from "../shared/src/lib/siteCache";
 import { sampleWorks, sampleSettings } from "../shared/src/data/sampleData";
 import { normalizePublicPath } from "../backend/src/lib/publicPaths";
+import { createSharedRequest, readSharedRequest } from "../shared/src/lib/sharedRequest";
 
 test("publisher accepts only normalized public files and rejects traversal/pathspecs", () => {
   assert.equal(normalizePublicPath("./content/site-content.json"), "content/site-content.json");
@@ -82,6 +83,35 @@ test("JSON request timeout and external cancellation release pending fetches", a
   await assert.rejects(request, { name: "AbortError" });
 });
 
+test("a route can cancel its read without discarding the shared content response", async () => {
+  let calls = 0;
+  let finish!: (value: string) => void;
+  const read = createSharedRequest(() => {
+    calls++;
+    return new Promise<string>(resolve => { finish = resolve; });
+  }, 30_000);
+  const controller = new AbortController();
+  const page = readSharedRequest(read(), controller.signal);
+  const layout = read();
+  controller.abort();
+  await assert.rejects(page, { name: "AbortError" });
+  finish("current");
+  assert.equal(await layout, "current");
+  assert.equal(await read(), "current");
+  assert.equal(calls, 1);
+});
+
+test("a failed forced refresh cannot return the older work snapshot on retry", async () => {
+  let attempt = 0;
+  const read = createSharedRequest(async () => {
+    if (++attempt === 2) throw new Error("temporarily offline");
+    return attempt === 1 ? ["removed-work"] : [];
+  }, 30_000);
+  assert.deepEqual(await read(), ["removed-work"]);
+  await assert.rejects(read(true), /offline/);
+  assert.deepEqual(await read(), []);
+});
+
 test("storage access denial and invalid cached shapes cannot crash a page", () => {
   const previous = Object.getOwnPropertyDescriptor(globalThis, "window");
   try {
@@ -95,6 +125,8 @@ test("storage access denial and invalid cached shapes cannot crash a page", () =
     assert.equal(readCachedPage("__proto__"), null);
     raw = JSON.stringify(sampleWorks);
     assert.deepEqual(readCachedWorks(), sampleWorks);
+    raw = JSON.stringify([{ ...sampleWorks[0], type: "unknown" }]);
+    assert.equal(readCachedWorks(), null);
     raw = JSON.stringify(sampleSettings);
     assert.deepEqual(readCachedSiteSettings(), sampleSettings);
     raw = "{broken";

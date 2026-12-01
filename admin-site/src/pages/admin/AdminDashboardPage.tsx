@@ -1,4 +1,4 @@
-﻿import { ChangeEvent, FormEvent, useEffect, useMemo, useRef, useState } from "react";
+﻿import { ChangeEvent, FormEvent, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { lazy, Suspense } from "react";
 import { EditableImage } from "../../components/admin/EditableImage";
 import { filterAdminWorks, mergeSaved, parseSocialLinksText, parseUiText, parseWorkText, workTextFields } from "../../lib/editorState";
@@ -11,11 +11,7 @@ import { normalizeSiteContent, toSiteContentFile } from "@shared/lib/contentSnap
 import {
   createAdminWork,
   deleteAdminWork,
-  getAdminMessages,
-  getAdminPages,
-  getAdminReviews,
-  getAdminSiteSettings,
-  getAdminWorks,
+  getAdminDashboard,
   updateAdminPage,
   updateAdminSiteSettings,
   updateAdminWork,
@@ -223,6 +219,7 @@ export function AdminDashboardPage(): JSX.Element {
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const [workQuery, setWorkQuery] = useState("");
+  const deferredWorkQuery = useDeferredValue(workQuery);
   const [workType, setWorkType] = useState("all");
   const [workSort, setWorkSort] = useState("default");
   const [workText, setWorkText] = useState(() => workTextFields(EMPTY_WORK));
@@ -233,8 +230,8 @@ export function AdminDashboardPage(): JSX.Element {
   const [messages, setMessages] = useState<Message[]>([]);
   const [reviews, setReviews] = useState<Review[]>([]);
   const [works, setWorks] = useState<Work[]>([]);
-  const [pages, setPages] = useState<PageContent[]>(mergePagesWithSamples(samplePages));
-  const [pageDrafts, setPageDrafts] = useState<PageContent[]>(mergePagesWithSamples(samplePages));
+  const [pages, setPages] = useState<PageContent[]>(samplePages);
+  const [pageDrafts, setPageDrafts] = useState<PageContent[]>(samplePages);
   const [settings, setSettings] = useState<SiteSettings>(sampleSettings);
   const [settingsDraft, setSettingsDraft] = useState<SiteSettings>(sampleSettings);
   const [status, setStatusText] = useState<string | null>(null);
@@ -244,8 +241,8 @@ export function AdminDashboardPage(): JSX.Element {
   const [pageSlug, setPageSlug] = useState<EditablePageSlug>(() => normalizePageSlug(readSessionValue(STORAGE_KEYS.pageSlug) ?? "home"));
   const [workDraft, setWorkDraft] = useState<Partial<Work>>(EMPTY_WORK);
   const [editingWorkId, setEditingWorkId] = useState<string | null>(() => readSessionValue(STORAGE_KEYS.editingWorkId));
-  const [socialLinksText, setSocialLinksText] = useState<string>(serializeSocialLinks(sampleSettings.socialLinks));
-  const [uiTextJson, setUiTextJson] = useState<string>(JSON.stringify(sampleSettings.uiText, null, 2));
+  const [socialLinksText, setSocialLinksText] = useState(() => serializeSocialLinks(sampleSettings.socialLinks));
+  const [uiTextJson, setUiTextJson] = useState(() => JSON.stringify(sampleSettings.uiText, null, 2));
   const galleryInputRef = useRef<HTMLInputElement | null>(null);
   const [galleryUploading, setGalleryUploading] = useState(false);
   const latestEditorRef = useRef({ settings, editingWorkId, works });
@@ -257,21 +254,15 @@ export function AdminDashboardPage(): JSX.Element {
   }
 
   useEffect(() => {
-    let cancelled = false;
+    const controller = new AbortController();
     async function load(): Promise<void> {
       setLoading(true);
       setLoadError(null);
 
       try {
-        const [messagesData, reviewsData, worksData, pagesData, settingsData] = await Promise.all([
-          getAdminMessages(),
-          getAdminReviews(),
-          getAdminWorks(),
-          getAdminPages(),
-          getAdminSiteSettings()
-        ]);
+        const { messages: messagesData, reviews: reviewsData, works: worksData, pages: pagesData, siteSettings: settingsData } = await getAdminDashboard(controller.signal);
 
-        if (cancelled) return;
+        if (controller.signal.aborted) return;
         const mergedPages = mergePagesWithSamples(pagesData);
         setMessages(messagesData);
         setReviews(reviewsData);
@@ -295,14 +286,14 @@ export function AdminDashboardPage(): JSX.Element {
           }
         }
       } catch (error) {
-        if (!cancelled) setLoadError(error instanceof Error ? error.message : "无法读取后台数据。");
+        if (!controller.signal.aborted) setLoadError(error instanceof Error ? error.message : "无法读取后台数据。");
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     }
 
     void load();
-    return () => { cancelled = true; };
+    return () => controller.abort();
   }, [loadAttempt]);
   useEffect(() => {
     writeSessionValue(STORAGE_KEYS.activeTab, activeTab);
@@ -319,13 +310,23 @@ export function AdminDashboardPage(): JSX.Element {
   );
   const previewFeaturedWorks = useMemo(() => resolveFeaturedWorks(works, settingsDraft.featuredWorkIds, MAX_FEATURED_WORKS), [works, settingsDraft.featuredWorkIds]);
   const selectedPage = pageDrafts.find((item) => item.slug === pageSlug) ?? getSamplePage(pageSlug);
-  const workCountText = useMemo(() => `${works.length} 个作品`, [works.length]);
-  const baselineWork = works.find(work => work.id === editingWorkId) ?? EMPTY_WORK;
-  const workDirty = JSON.stringify(workDraft) !== JSON.stringify(baselineWork) || JSON.stringify(workText) !== JSON.stringify(workTextFields(baselineWork));
-  const settingsDirty = JSON.stringify(settingsDraft) !== JSON.stringify(settings) || uiTextJson !== JSON.stringify(settings.uiText, null, 2) || socialLinksText !== serializeSocialLinks(settings.socialLinks);
-  const dirtyPages = pageDrafts.filter(page => JSON.stringify(page) !== JSON.stringify(pages.find(saved => saved.slug === page.slug)));
+  const workCountText = `${works.length} 个作品`;
+  const baselineWork = useMemo(() => works.find(work => work.id === editingWorkId) ?? EMPTY_WORK, [works, editingWorkId]);
+  const workDirty = useMemo(() => JSON.stringify(workDraft) !== JSON.stringify(baselineWork)
+    || JSON.stringify(workText) !== JSON.stringify(workTextFields(baselineWork)), [workDraft, workText, baselineWork]);
+  const settingsChanged = useMemo(() => settingsDraft !== settings && JSON.stringify(settingsDraft) !== JSON.stringify(settings), [settingsDraft, settings]);
+  const savedUiText = useMemo(() => JSON.stringify(settings.uiText, null, 2), [settings.uiText]);
+  const savedSocialLinks = useMemo(() => serializeSocialLinks(settings.socialLinks), [settings.socialLinks]);
+  const settingsDirty = settingsChanged || uiTextJson !== savedUiText || socialLinksText !== savedSocialLinks;
+  const dirtyPages = useMemo(() => {
+    const savedBySlug = new Map(pages.map(page => [page.slug, page]));
+    return pageDrafts.filter(page => {
+      const saved = savedBySlug.get(page.slug);
+      return saved !== page && JSON.stringify(page) !== JSON.stringify(saved);
+    });
+  }, [pageDrafts, pages]);
   const hasUnsavedChanges = workDirty || settingsDirty || dirtyPages.length > 0 || musicDirty;
-  const visibleWorks = useMemo(() => filterAdminWorks(works, workQuery, workType, workSort), [works, workQuery, workType, workSort]);
+  const visibleWorks = useMemo(() => filterAdminWorks(works, deferredWorkQuery, workType, workSort), [works, deferredWorkQuery, workType, workSort]);
 
   useEffect(() => {
     if (!hasUnsavedChanges && !busy && !galleryUploading) return;

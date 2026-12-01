@@ -1,3 +1,9 @@
+import type { MusicPreviewClip } from "../types";
+
+export function musicPreviewKey(clip: MusicPreviewClip): string {
+  return JSON.stringify([clip.id, clip.sourceUrl, clip.startTime, clip.endTime]);
+}
+
 export function clipBounds(start: number, end: number, duration: number): { start: number; end: number } {
   if (![start, end, duration].every(Number.isFinite) || duration <= 0) throw new Error("音频时长无效。");
   const safeStart = Math.max(0, start);

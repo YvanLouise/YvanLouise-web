@@ -10,13 +10,17 @@ import { loadWorkDetail } from "../lib/workDetailData";
 import { WorkGallery } from "../components/WorkGallery";
 import { WorkCover, WorkDetailJump, WorkDetailOutline, WorkDetailText } from "../components/WorkDetailContent";
 import "../work-detail.css";
+import { SaveWorkButton, useSavedWorks } from "../components/SavedWorks";
+import { workListeningUrl } from "../lib/visitorTools";
 
 export function WorkDetailPage(): JSX.Element {
   const { workId } = useParams();
   const location = useLocation();
+  const visitKey = useRef(location.key).current;
   const [params, setParams] = useSearchParams();
   const { uiText, siteTitle } = useSiteSettings();
   const copy = uiText.workDetail;
+  const saved = useSavedWorks();
   const [work, setWork] = useState<Work | null>(null);
   const [allWorks, setAllWorks] = useState<Work[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -36,7 +40,7 @@ export function WorkDetailPage(): JSX.Element {
     setNotFound(false);
     setShareStatus("");
     setManualLink("");
-    if (workId) void loadWorkDetail(workId, controller.signal).then(data => {
+    if (workId) void loadWorkDetail(workId, controller.signal, retry > 0, visitKey).then(data => {
       if (!controller.signal.aborted) { setWork(data.work); setAllWorks(data.works); }
     }).catch(reason => {
       if (controller.signal.aborted) return;
@@ -44,7 +48,7 @@ export function WorkDetailPage(): JSX.Element {
       setError(reason instanceof Error ? reason.message : "暂时无法读取作品，请重试。");
     });
     return () => controller.abort();
-  }, [workId, retry]);
+  }, [workId, retry, visitKey]);
 
   useEffect(() => {
     document.title = `${work?.title ?? (notFound ? "作品未找到" : "作品详情")} | ${siteTitle}`;
@@ -68,10 +72,12 @@ export function WorkDetailPage(): JSX.Element {
     return () => cancelAnimationFrame(frame);
   }, [work, location.hash]);
 
-  const gallery = useMemo(() => work ? [...new Set(workGallerySources(work).map(resolveMediaUrl))] : [], [work]);
+  const gallery = useMemo(() => work ? [...new Map(workGallerySources(work).map(src => [resolveMediaUrl(src), src])).values()] : [], [work]);
   const featureItems = useMemo(() => [...new Set((work?.featureList ?? []).map(item => item.trim()).filter(Boolean))], [work]);
   const interactionItems = useMemo(() => [...new Set((work?.interactionPoints ?? []).map(item => item.trim()).filter(Boolean))], [work]);
   const recommendations = useMemo(() => work ? relatedWorks(allWorks, work) : [], [allWorks, work]);
+  const publishedDate = useMemo(() => work ? displayWorkDate(work.publishedAt) : null, [work]);
+  const readingMinutes = useMemo(() => work ? workReadingMinutes(work) : 0, [work]);
   const tabs = useMemo(() => {
     if (!work) return [];
     return [
@@ -132,9 +138,8 @@ export function WorkDetailPage(): JSX.Element {
   if (!work) return <section className="status-card detail-loading stack" role="status" aria-busy="true"><span className="detail-eyebrow">WORK / LOADING</span><h1>{copy.loadingLabel}</h1><p className="meta">正在确认最新作品内容…</p><div className="detail-skeleton" aria-hidden="true" /></section>;
 
   const demoUrl = safeWorkLink(work.demoUrl);
+  const listeningUrl = workListeningUrl(work);
   const repoUrl = safeWorkLink(work.repoUrl);
-  const publishedDate = displayWorkDate(work.publishedAt);
-  const readingMinutes = workReadingMinutes(work);
   const demoLabel = work.type === "music" ? "观看歌曲视频" : work.type === "animation" ? "观看完整正片" : work.type === "game" ? "体验游戏" : copy.demoLabel;
   const contentLink = `${location.pathname}${location.search}#work-content`;
   const sideInfo = [
@@ -154,14 +159,17 @@ export function WorkDetailPage(): JSX.Element {
         {hasText(work.detailIntro) ? <p className="meta work-detail-intro detail-prose">{work.detailIntro}</p> : null}
         <div className="cta-row detail-primary-actions">
           {demoUrl ? <a href={demoUrl} target="_blank" rel="noopener noreferrer" className="btn btn-primary">{demoLabel} <span aria-hidden="true">↗</span><span className="sr-only">（在新窗口打开）</span></a> : null}
+          {listeningUrl && listeningUrl !== demoUrl ? <a href={listeningUrl} target="_blank" rel="noopener noreferrer" className="btn btn-secondary">网易云收听 ↗<span className="sr-only">（在新窗口打开）</span></a> : null}
+          <SaveWorkButton id={work.id} title={work.title} />
           <Link className="btn btn-secondary" to={contentLink} state={location.state} replace>查看作品内容 ↓</Link>
         </div>
         <div className="detail-share-row"><button className="detail-text-button" type="button" disabled={sharing} onClick={() => void copyLink()}>复制作品链接</button>{typeof navigator.share === "function" ? <button className="detail-text-button" type="button" disabled={sharing} onClick={() => void shareWork()}>分享作品 ↗</button> : null}</div>
         <p className="meta detail-share-status" role="status">{shareStatus}</p>
+        <p className="meta detail-share-status" role="status">{saved.status}</p>
         {manualLink ? <label className="detail-manual-link">作品链接<input readOnly value={manualLink} onFocus={event => event.currentTarget.select()} /></label> : null}
       </div>
       {hasSideCard ? <aside className="panel work-detail-sidecard stack" aria-label="作品信息">
-        {gallery[0] ? <Link className="detail-hero-cover" to={contentLink} state={location.state} replace aria-label={`查看${work.title}封面与图集`}><WorkCover key={gallery[0]} src={gallery[0]} title={work.title} /></Link> : null}
+        {gallery[0] ? <Link className="detail-hero-cover" to={contentLink} state={location.state} replace aria-label={`查看${work.title}封面与图集`}><WorkCover key={gallery[0]} src={gallery[0]} title={work.title} primary /></Link> : null}
         <div className="gallery-toolbar"><h2>作品信息</h2><span className="detail-eyebrow">OVERVIEW</span></div>
         <dl className="work-detail-sidegrid">{sideInfo.map(item => <div key={item.label}><dt className="meta">{item.label}</dt><dd>{item.value}</dd></div>)}</dl>
         {demoUrl || repoUrl ? <div className="detail-resource-links">{demoUrl ? <a href={demoUrl} target="_blank" rel="noopener noreferrer"><span className="meta">作品发布于</span><strong>{new URL(demoUrl).hostname} ↗</strong><span className="sr-only">（在新窗口打开）</span></a> : null}{repoUrl ? <a href={repoUrl} target="_blank" rel="noopener noreferrer"><strong>{copy.repoLabel} ↗</strong><span className="sr-only">（在新窗口打开）</span></a> : null}</div> : null}
@@ -184,17 +192,21 @@ export function WorkDetailPage(): JSX.Element {
           }}>
             {tabs.map(tab => <button key={tab.id} id={`tab-${tab.id}`} role="tab" type="button" aria-selected={activeTab.id === tab.id} aria-controls={`panel-${tab.id}`} tabIndex={activeTab.id === tab.id ? 0 : -1} className={activeTab.id === tab.id ? "active" : ""} onClick={() => selectTab(tab.id)}>{tab.label}</button>)}
           </div>
-          {tabs.map(tab => <div key={tab.id} id={`panel-${tab.id}`} role="tabpanel" hidden={activeTab.id !== tab.id} aria-labelledby={`tab-${tab.id}`} tabIndex={0} className="work-detail-copy">{tab.id === "interaction" ? <ol className="detail-step-list">{interactionItems.map(item => <li key={item}><WorkDetailText text={item} /></li>)}</ol> : <WorkDetailText text={tab.content} />}</div>)}
+          {tabs.map(tab => <div key={tab.id} id={`panel-${tab.id}`} role="tabpanel" hidden={activeTab.id !== tab.id} aria-labelledby={`tab-${tab.id}`} tabIndex={0} className="work-detail-copy">
+            {activeTab.id === tab.id ? tab.id === "interaction"
+              ? <ol className="detail-step-list">{interactionItems.map(item => <li key={item}><WorkDetailText text={item} /></li>)}</ol>
+              : <WorkDetailText text={tab.content} /> : null}
+          </div>)}
         </article> : null}
         {sections.length ? <section className="detail-section-grid" aria-label="更多作品细节">{sections.map((section, index) => <article id={`work-section-${index + 1}`} tabIndex={-1} className="panel stack detail-anchor detail-article" key={`${section.title}-${index}`}><span className="detail-eyebrow">DETAIL / {String(index + 1).padStart(2, "0")}</span><h2>{section.title}</h2><WorkDetailText text={section.body} /></article>)}</section> : null}
       </div>
       <aside className="work-detail-sidebar stack">
         <WorkDetailOutline items={outline} />
-        <article className="panel stack"><h2>{copy.feedbackTitle}</h2><p className="meta">{copy.feedbackDescription}</p><Link className="btn btn-secondary" to="/contact">{copy.contactButtonLabel}</Link></article>
+        <article className="panel stack"><h2>{copy.feedbackTitle}</h2><p className="meta">{copy.feedbackDescription}</p><Link className="btn btn-secondary" to={`/contact?work=${encodeURIComponent(work.title)}`}>{copy.contactButtonLabel}</Link></article>
       </aside>
     </section>
     {recommendations.length ? <section id="work-related" tabIndex={-1} className="section stack detail-anchor" aria-labelledby="related-title"><div className="gallery-toolbar"><div className="stack"><span className="detail-eyebrow">MORE TO DISCOVER</span><h2 id="related-title">继续探索</h2></div><Link to={returnTo}>返回作品列表 →</Link></div><div className="detail-related-grid">{recommendations.map(item => <Link key={item.id} className="detail-related-card" to={`/works/${encodeURIComponent(item.id)}`} state={{ returnTo }}>
-      <WorkCover src={workGallerySources(item)[0] ? resolveMediaUrl(workGallerySources(item)[0]) : undefined} title={item.title} />
+      <WorkCover src={workGallerySources(item)[0]} title={item.title} />
       <div className="stack detail-related-body"><div className="detail-meta"><span className="badge">{getWorkTypeLabel(item.type, uiText)}</span>{item.type === work.type ? <span className="meta">同类作品</span> : null}</div><h3>{item.title}</h3>{hasText(item.summary) ? <p className="meta">{item.summary}</p> : null}<span className="detail-related-action">{uiText.works.detailButtonLabel} <span aria-hidden="true">↗</span></span></div>
     </Link>)}</div></section> : null}
     <nav className="detail-bottom-nav" aria-label="详情页底部导航"><Link to={returnTo}>← {copy.backToWorksLabel}</Link><button className="detail-text-button" type="button" onClick={() => { window.scrollTo({ top: 0, behavior: "auto" }); document.querySelector<HTMLHeadingElement>(".work-detail-hero h1")?.focus({ preventScroll: true }); }}>回到顶部 ↑</button></nav>

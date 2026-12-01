@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createElement, Suspense } from "react";
 import { renderToString } from "react-dom/server";
-import { routeDirection, routePage, routeVariants } from "../public-site/src/lib/routeMotion";
+import { routeDirection, routePage } from "../public-site/src/lib/routeMotion";
 import { lazyPage } from "../public-site/src/lib/routePages";
 
 test("preloaded routes deduplicate imports and render without a Suspense fallback frame", async () => {
@@ -35,23 +35,4 @@ test("browser history direction overrides route order without animating same-pag
   assert.equal(routeDirection("/contact", "/", 1), 1);
   assert.equal(routeDirection("/", "/contact", -1), -1);
   assert.equal(routeDirection("/works", "/works", -1), 0);
-});
-
-test("page motion uses short compositor-only transitions without scaling or blur", () => {
-  assert.deepEqual(routeVariants.enter({ direction: 1, reduced: false }), { opacity: 0, x: 14 });
-  assert.equal(routeVariants.enter({ direction: -1, reduced: false }).x, -14);
-  assert.equal(routeVariants.exit({ direction: -1, reduced: false }).x, 10);
-  assert.equal(routeVariants.exit({ direction: 1, reduced: false }).transition.duration, 0.12);
-  assert.equal(routeVariants.visible({ direction: 1, reduced: false }).transition.duration, 0.32);
-});
-
-test("reduced motion removes both spatial movement and animated waits", () => {
-  for (const direction of [-1, 0, 1] as const) {
-    const settings = { direction, reduced: true };
-    assert.deepEqual(routeVariants.enter(settings), { opacity: 1, x: 0 });
-    assert.equal(routeVariants.exit(settings).x, 0);
-    assert.equal(routeVariants.exit(settings).opacity, 1);
-    assert.equal(routeVariants.exit(settings).transition.duration, 0);
-    assert.equal(routeVariants.visible(settings).transition.duration, 0);
-  }
 });

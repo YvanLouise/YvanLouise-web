@@ -3,7 +3,6 @@
   display: flow-root;
 }
 
-.public-site .route-page[data-route-presence="exiting"] { pointer-events: none; }
 .public-site .route-fallback { min-height: 40vh; }
 
 .public-site .route-pending {
@@ -35,12 +34,30 @@
   pointer-events: none;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .public-site .route-page[data-route-direction="1"] { --route-start: 14px; }
+  .public-site .route-page[data-route-direction="-1"] { --route-start: -14px; }
+  .public-site .route-page:is([data-route-direction="1"], [data-route-direction="-1"]) {
+    animation: route-enter .24s cubic-bezier(.22, 1, .36, 1);
+  }
+  .public-site .nav-indicator { animation: nav-indicator-in .18s ease-out; }
+}
+
+@keyframes route-enter {
+  from { opacity: .65; transform: translateX(var(--route-start)); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes nav-indicator-in {
+  from { opacity: 0; transform: scaleX(.5); }
+  to { opacity: 1; transform: scaleX(1); }
+}
+
 @keyframes route-loading {
   from { transform: translateX(-100%); }
   to { transform: translateX(390%); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .public-site .route-page { transform: none !important; opacity: 1 !important; }
   .public-site .route-pending-line { width: 100%; animation: none; }
 }

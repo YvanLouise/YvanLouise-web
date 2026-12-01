@@ -1,11 +1,8 @@
-﻿import { useMemo, useState } from "react";
-import { useEffect, useId, useRef } from "react";
-import { LayoutGroup, motion, useReducedMotion } from "framer-motion";
+﻿import { useEffect, useRef, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { SiteSettings } from "@shared/types";
 import { InterfaceIcon } from "@shared/components/shared/InterfaceIcon";
 import { preloadRoute } from "../lib/routePages";
-import { routeEase } from "../lib/routeMotion";
 
 interface PublicSiteNavProps {
   settings: SiteSettings;
@@ -16,8 +13,6 @@ export function PublicSiteNav({ settings }: PublicSiteNavProps): JSX.Element {
   const headerRef = useRef<HTMLElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const location = useLocation();
-  const navigationId = useId();
-  const reduced = useReducedMotion();
   useEffect(() => setDrawerOpen(false), [location.key]);
   useEffect(() => {
     if (!drawerOpen) return;
@@ -31,7 +26,7 @@ export function PublicSiteNav({ settings }: PublicSiteNavProps): JSX.Element {
     document.addEventListener("pointerdown", onOutside);
     return () => { document.removeEventListener("keydown", onKey); document.removeEventListener("pointerdown", onOutside); };
   }, [drawerOpen]);
-  const title = useMemo(() => settings.siteTitle.trim() || "Yvan Louise", [settings.siteTitle]);
+  const title = settings.siteTitle.trim() || "Yvan Louise";
   const { nav } = settings.uiText;
 
   const links = [
@@ -50,7 +45,6 @@ export function PublicSiteNav({ settings }: PublicSiteNavProps): JSX.Element {
           {title}
         </NavLink>
 
-        <LayoutGroup id={navigationId}>
           <nav className="nav-links" aria-label={nav.mainNavAria}>
             {links.map((link) => (
               <NavLink
@@ -58,17 +52,16 @@ export function PublicSiteNav({ settings }: PublicSiteNavProps): JSX.Element {
                 to={link.to}
                 end={link.end}
                 className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}
-                onPointerEnter={() => { void preloadRoute(link.to).catch(() => undefined); }}
+                onPointerEnter={event => { if (event.pointerType === "mouse") void preloadRoute(link.to).catch(() => undefined); }}
                 onFocus={() => { void preloadRoute(link.to).catch(() => undefined); }}
               >
                 {({ isActive }) => <>
                   {link.label}
-                  {isActive ? <motion.span className="nav-indicator" layoutId="active-page" transition={{ duration: reduced ? 0 : 0.32, ease: routeEase }} aria-hidden="true" /> : null}
+                  {isActive ? <span className="nav-indicator" aria-hidden="true" /> : null}
                 </>}
               </NavLink>
             ))}
           </nav>
-        </LayoutGroup>
 
         <button
           type="button"

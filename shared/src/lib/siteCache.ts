@@ -1,5 +1,6 @@
 import { sampleSettings } from "../data/sampleData";
 import { PageContent, SiteSettings, Work } from "../types";
+import { isWorkDetail } from "./workDetail";
 
 const CACHE_VERSION = "v5";
 const SETTINGS_KEY = `yvanlouise:public:site-settings:${CACHE_VERSION}`;
@@ -13,6 +14,8 @@ const LEGACY_KEYS = [
   "yvanlouise:public:works:v2",
   "yvanlouise:public:pages:v2"
 ];
+let clearedStorage: Storage | undefined;
+const storageCache = new Map<string, { raw: string; value: unknown }>();
 
 function canUseStorage(): boolean {
   try {
@@ -36,7 +39,11 @@ function clearLegacyCache(): void {
   }
 
   try {
-    LEGACY_KEYS.forEach((key) => window.localStorage.removeItem(key));
+    const storage = window.localStorage;
+    if (clearedStorage === storage) return;
+    storageCache.clear();
+    LEGACY_KEYS.forEach((key) => storage.removeItem(key));
+    clearedStorage = storage;
   } catch {
     // Ignore storage failures in privacy mode.
   }
@@ -50,7 +57,12 @@ function readJson<T>(key: string): T | null {
   try {
     clearLegacyCache();
     const raw = window.localStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as T) : null;
+    if (!raw) return null;
+    const entry = storageCache.get(key);
+    if (entry?.raw === raw) return entry.value as T;
+    const value = JSON.parse(raw) as T;
+    storageCache.set(key, { raw, value });
+    return value;
   } catch {
     return null;
   }
@@ -63,7 +75,11 @@ function writeJson(key: string, value: unknown): void {
 
   try {
     clearLegacyCache();
-    window.localStorage.setItem(key, JSON.stringify(value));
+    const entry = storageCache.get(key);
+    if (entry && entry.value === value && window.localStorage.getItem(key) === entry.raw) return;
+    const raw = JSON.stringify(value);
+    window.localStorage.setItem(key, raw);
+    storageCache.set(key, { raw, value });
   } catch {
     // Ignore storage quota and privacy-mode failures.
   }
@@ -88,8 +104,7 @@ export function writeCachedSiteSettings(settings: SiteSettings): void {
 
 export function readCachedWorks(): Work[] | null {
   const value = readJson<Work[]>(WORKS_KEY);
-  const shape = { id: "", title: "", type: "", summary: "", detailIntro: "", coverUrl: "", publishedAt: "", background: "", process: "", result: "", featureList: [""], galleryImages: [""], interactionPoints: [""], detailSections: [{ title: "", body: "" }] };
-  return Array.isArray(value) && value.every((work) => matchesShape(work, shape)) ? value : null;
+  return Array.isArray(value) && value.every(isWorkDetail) ? value : null;
 }
 
 export function writeCachedWorks(works: Work[]): void {
@@ -123,9 +138,11 @@ export function readCachedPage(slug: string): PageContent | null {
 }
 
 export function writeCachedPage(page: PageContent): void {
-  const pages = readCachedPageMap();
-  pages[page.slug] = page;
-  writeJson(PAGES_KEY, pages);
+  writeJson(PAGES_KEY, { ...readCachedPageMap(), [page.slug]: page });
+}
+
+export function writeCachedPages(pages: PageContent[]): void {
+  writeJson(PAGES_KEY, Object.fromEntries(pages.map(page => [page.slug, page])));
 }
 
 

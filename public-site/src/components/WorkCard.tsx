@@ -1,8 +1,9 @@
 ﻿import { Link } from "react-router-dom";
-import { useSiteSettings } from "../../context/SiteSettingsContext";
-import { getWorkTypeLabel } from "../../lib/workLabels";
-import { hasText, resolveWorkCoverUrl } from "../../lib/workMedia";
-import { Work } from "../../types";
+import { useSiteSettings } from "@shared/context/SiteSettingsContext";
+import { getWorkTypeLabel } from "@shared/lib/workLabels";
+import { DEFAULT_WORK_COVER, hasText } from "@shared/lib/workMedia";
+import type { Work } from "@shared/types";
+import { PublicImage } from "./PublicImage";
 
 export function WorkCard({ work }: { work: Work }): JSX.Element {
   const settings = useSiteSettings();
@@ -12,8 +13,9 @@ export function WorkCard({ work }: { work: Work }): JSX.Element {
   return (
     <article className="card work-card">
       <Link className="work-card-media" to={detailTo} aria-label={`${uiText.works.detailButtonLabel}：${work.title}`}>
-        <img
-          src={resolveWorkCoverUrl(work.coverUrl)}
+        <PublicImage
+          src={work.coverUrl || DEFAULT_WORK_COVER}
+          sizes="(max-width: 520px) calc(100vw - 2rem), (max-width: 1120px) 48vw, 280px"
           alt={`${work.title} 封面图`}
           loading="lazy"
           decoding="async"

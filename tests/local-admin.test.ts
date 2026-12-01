@@ -48,6 +48,10 @@ test("admin HTTP routes support passwordless reads and writes without touching r
   const works: Array<{ id: string; title: string }> = [];
   const store = {
     getWorks: async () => works,
+    getPages: async () => [],
+    getSiteSettings: async () => ({ siteTitle: "Local QA" }),
+    getMessages: async () => [],
+    getReviews: async () => [],
     createWork: async (input: { title: string }) => { const work = { id: "qa-local-work", title: input.title }; works.push(work); return work; },
     deleteWork: async (id: string) => { const index = works.findIndex((work) => work.id === id); if (index < 0) return false; works.splice(index, 1); return true; },
     getAdminByUsername: async () => assert.fail("Local mode must not look up accounts")
@@ -67,10 +71,15 @@ test("admin HTTP routes support passwordless reads and writes without touching r
     assert.equal(created.status, 201);
     assert.equal(created.headers.get("set-cookie"), null);
     assert.equal(works.length, 1);
+    const dashboard = await fetch(`${base}/dashboard`, { headers });
+    assert.equal(dashboard.status, 200);
+    assert.equal(dashboard.headers.get("cache-control"), "no-store");
+    assert.deepEqual(await dashboard.json(), { works, pages: [], siteSettings: { siteTitle: "Local QA" }, messages: [], reviews: [] });
     assert.equal((await fetch(`${base}/works/qa-local-work`, { method: "DELETE", headers })).status, 204);
     assert.equal(works.length, 0);
     const foreign = await fetch(`${base}/works`, { method: "POST", headers: { ...headers, Origin: "https://attacker.test" }, body: JSON.stringify({ title: "Denied" }) });
     assert.equal(foreign.status, 403);
+    assert.equal((await fetch(`${base}/dashboard`, { headers: { ...headers, Origin: "https://attacker.test" } })).status, 403);
     assert.equal(works.length, 0);
   } finally {
     config.localAdminMode = previous;

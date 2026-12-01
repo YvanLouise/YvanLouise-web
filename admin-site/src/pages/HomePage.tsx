@@ -1,5 +1,4 @@
 ﻿import { useEffect, useState } from "react";
-import { motion } from "framer-motion";
 import { Link } from "react-router-dom";
 import { EditableImage } from "../components/admin/EditableImage";
 import { InlineEditableText } from "../components/admin/InlineEditable";
@@ -150,9 +149,9 @@ export function HomePage({
           {editMode ? (
             <InlineEditableText label="首页标签" value={currentSettings.tagline} onChange={(value) => onSettingsChange?.({ tagline: value })} compact />
           ) : (
-            <motion.span className="badge" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.28 }}>
+            <span className="badge">
               {currentSettings.tagline}
-            </motion.span>
+            </span>
           )}
 
           {editMode ? (

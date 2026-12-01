@@ -41,7 +41,8 @@ export function CommissionPage(): JSX.Element {
           ))}
         </ol>
 
-        <Link className="btn btn-primary" to="/contact">{copy.ctaLabel}</Link>
+        <p className="meta">准备好用途、交付内容、参考作品、预算和期望时间，即可在下一页整理并复制需求。</p>
+        <Link className="btn btn-primary" to="/contact?kind=commission">整理委托需求</Link>
       </section>
     </>
   );
